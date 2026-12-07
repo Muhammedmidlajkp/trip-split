@@ -1,32 +1,47 @@
-# Connect Trip Split to Google Sheets
+# Trip Split – Google Sheets setup and owner guide
 
-Do these steps while signed in to the Google account that should own the data
-(midlaj2636@gmail.com). Use a private/incognito window or the account switcher
-so the sheet is created in that account and not another one.
+The live app stores everything in the **Trip Split** Google Sheet owned by
+**midlumidlaj02@gmail.com**, through the "Trip Split backend" Apps Script web app.
+The app is already connected (`SHEET_URL` in `index.html`).
 
-1. **Create the sheet.** Go to <https://sheets.new> and name it `Trip Split`.
-2. **Open Apps Script.** In the sheet: **Extensions → Apps Script**.
-3. **Paste the backend.** Delete what's in `Code.gs` there, paste the full
-   contents of this project's `Code.gs`, and press **Save** (💾).
-4. **Create the tabs.** In the function dropdown pick `setup`, press **Run**,
-   and approve the permission prompt (Advanced → Go to project → Allow).
-   The sheet now has `People` and `Expenses` tabs.
-5. **Deploy as a web app.** **Deploy → New deployment** → gear icon → **Web app**:
-   - Execute as: **Me (midlaj2636@gmail.com)**
-   - Who has access: **Anyone**
+## How deleting works (safe by design)
 
-   Press **Deploy** and copy the **Web app URL** (ends in `/exec`).
-6. **Connect the app.** In `index.html`, find
-   `var SHEET_URL="PASTE_YOUR_APPS_SCRIPT_URL_HERE";` and paste the URL
-   between the quotes.
-7. Open `index.html` (or host it, e.g. GitHub Pages / Netlify) — the badge in
-   the top right should say **Synced**.
+- **Nobody can wipe the trip from the app.** There is no "Clear everything", and
+  the backend refuses a `clear` request even if someone calls the URL directly.
+- **Deletes are soft.** Deleting an expense or traveler only sets `Status` to
+  `Deleted` and records `Deleted by` / `Deleted at` in the sheet. The row stays.
+- **Undo.** After a delete the app shows an **Undo** button for 8 seconds.
+- **Bring something back later (owner).** In the sheet, find the row and clear its
+  `Status`, `Deleted by` and `Deleted at` cells. It reappears in the app within 5 s.
+- **Daily backup.** `backup()` copies both tabs into hidden
+  `Backup YYYY-MM-DD …` tabs and keeps the last 7 days. It runs from a daily
+  trigger (Apps Script → Triggers → `backup`, Time-driven, Day timer).
+  To restore: right-click the tab bar → show the hidden backup tab → copy rows back.
+- "Deleted by" is the name the person picked in the app. It isn't verified,
+  so treat it as a hint, not proof.
 
-## Notes
+## Starting a new trip (owner only)
 
-- Everyone with the app link can read and add expenses. Only the
-  midlaj2636 account can open the sheet itself unless you share it.
-- If you edit `Code.gs` later, use **Deploy → Manage deployments → Edit →
-  Version: New version** so the same URL picks up the change.
-- You can edit rows directly in the sheet; the app refreshes every 5 seconds.
-  Keep `Split between` as comma-separated names that match the `People` tab.
+Do it in the Google Sheet, not in the app:
+
+1. **File → Make a copy** to keep the old trip (name it e.g. `Trip Split – Goa 2026`).
+2. In the original sheet, delete rows 2 and below in **People** and **Expenses**
+   (keep the header row).
+3. Everyone reloads the app. It starts empty, same link.
+
+## Setting it up from scratch (only if you ever rebuild it)
+
+1. Create a Google Sheet, then open <https://script.new> in the same account.
+2. Paste this project's `Code.gs`, set `SHEET_ID` to the new sheet's ID
+   (from its URL `/spreadsheets/d/<ID>/edit`), and **Save**.
+3. Pick `setup` → **Run** → allow the permission prompt.
+4. **Deploy → New deployment → Web app**, Execute as **Me**, access **Anyone** →
+   copy the `/exec` URL into `SHEET_URL` in `index.html`.
+5. Add the daily `backup` trigger (see above).
+
+## Updating the backend
+
+After editing `Code.gs`, paste it into the Apps Script editor, save, then
+**Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**.
+This keeps the same URL. Don't create extra deployments. If one exists, archive
+it, because an old deployment keeps running old code.

@@ -98,8 +98,6 @@ button{font:inherit;cursor:pointer;color:inherit}
 .btn.soft{background:var(--accent-soft);color:var(--accent)}
 .btn.soft:hover{background:color-mix(in srgb,var(--accent-soft) 80%,var(--accent))}
 .btn.ghost{background:transparent;color:var(--muted);font-weight:500}
-.btn.danger{background:transparent;color:var(--bad);font-weight:600;border:1px solid color-mix(in srgb,var(--bad) 30%,var(--line))}
-.btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn svg{width:20px;height:20px;flex:none}
 input[type=text],input[type=number]{width:100%;min-height:48px;font:inherit;font-size:16px;color:var(--text);padding:12px 14px;
   border:1.5px solid var(--line);border-radius:var(--r-sm);background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s}
@@ -143,7 +141,9 @@ input::placeholder{color:var(--muted);opacity:.8}
 .ico{width:40px;height:40px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;font-size:19px;flex:none}
 .del{border:0;background:none;color:var(--muted);min-width:44px;min-height:44px;border-radius:10px;font-size:20px;line-height:1;display:grid;place-items:center;margin-right:-8px;transition:background .15s,color .15s}
 .del:hover{background:var(--surface-2)}
-.del.armed{background:var(--bad);color:#fff;font-size:13px;font-weight:700;padding:0 12px}
+.del:hover{color:var(--bad)}
+.safe .safe-list{margin:0;padding-left:20px;color:var(--muted);font-size:14px}
+.safe .safe-list li{margin:4px 0}
 
 /* transfers */
 .xfer{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
@@ -223,6 +223,9 @@ input::placeholder{color:var(--muted);opacity:.8}
   pointer-events:none;background:var(--text);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:500;
   max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .2s,transform .2s;z-index:60}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px}
+#toast .undo{border:0;background:none;color:var(--accent-soft);font-weight:800;font-size:15px;min-height:40px;padding:0 12px;border-radius:10px;text-transform:uppercase;letter-spacing:.04em}
+#toast .undo:hover{background:rgba(255,255,255,.12)}
 
 /* ---------- desktop ---------- */
 @media (min-width:900px){
@@ -307,10 +310,14 @@ input::placeholder{color:var(--muted);opacity:.8}
         <p class="sub" style="margin-top:10px">People with expenses can’t be removed.</p>
       </section>
 
-      <section class="card" data-panel="people">
-        <div class="card-h"><h2>Danger zone</h2></div>
-        <p class="sub" style="margin-bottom:12px">Deletes every traveler and expense from the shared sheet for everyone.</p>
-        <button class="btn danger block" id="reset" type="button">Clear everything</button>
+      <section class="card safe" data-panel="people">
+        <div class="card-h"><h2>🔒 Your trip data is safe</h2></div>
+        <ul class="safe-list">
+          <li>Nobody can wipe the trip from the app.</li>
+          <li>Deleted expenses can be undone right away, and the owner can bring them back from the Google Sheet later.</li>
+          <li>A backup copy is saved every day.</li>
+          <li>Starting a new trip? Ask the trip owner. It’s done in the Google Sheet.</li>
+        </ul>
       </section>
     </div>
   </div>
@@ -335,7 +342,7 @@ input::placeholder{color:var(--muted);opacity:.8}
 var SHEET_URL="https://script.google.com/macros/s/AKfycbyfzgukOfCwIoOMIHzW3Wr2Oy2urYB96N_eZq_SJvcmN-6TulbBfc-Kl_Hpjfk8DxHMhw/exec";
 /* ========================================================================== */
 
-var S={people:[],expenses:[]},payer="",among=null,armed=false,armedDel=null,pending=0,loaded=false;
+var S={people:[],expenses:[]},payer="",among=null,pending=0,loaded=false;
 var COLORS=["#0b6a5d","#b8502a","#4f55c2","#9a6b00","#9c3779","#2a6fa3","#557a1d","#b5344f","#6e5237","#2d7d7d"];
 var ICONS=[[/food|dinner|lunch|breakfast|meal|restaurant|cafe|coffee|tea|chai|snack|pizza|biryani/i,"🍽️"],[/taxi|cab|uber|ola|auto|bus|train|flight|fuel|petrol|diesel|toll|parking|ride|metro|car/i,"🚕"],
   [/hotel|stay|room|airbnb|hostel|resort|rent/i,"🏨"],[/drink|beer|bar|wine|party/i,"🍻"],[/ticket|entry|museum|park|tour|show|movie/i,"🎟️"],
@@ -379,7 +386,13 @@ function settle(b){
 }
 
 var toastT;
-function toast(t){var el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove("show")},2800)}
+function toast(t,undo){
+  var el=$("toast");el.textContent=t;el.classList.toggle("has-action",!!undo);
+  if(undo){var b=document.createElement("button");b.type="button";b.className="undo";b.textContent="Undo";
+    b.onclick=function(){el.classList.remove("show","has-action");clearTimeout(toastT);undo()};el.appendChild(b)}
+  el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove("show","has-action")},undo?8000:2800);
+}
+function who(){return me||"Someone"}
 function sync(state,text){var el=$("sync");el.className="sync "+state;el.lastChild.textContent=text}
 
 function dayLabel(t){
@@ -469,15 +482,12 @@ function render(){
   S.expenses.slice().reverse().forEach(function(e){
     var dl=dayLabel(e.t);if(dl!==last){html+='<div class="day">'+dl+'</div>';last=dl}
     var who=e.settle?("paid "+esc(e.among[0])):(e.among.length===ns.length&&ns.length>1?"split with everyone":"split with "+e.among.map(esc).join(", "));
-    var isArmed=armedDel===e.id;
     html+='<div class="item"><div class="ico" aria-hidden="true">'+icon(e)+'</div><div class="main"><div class="t">'+esc(e.desc)+'</div><small>'+esc(e.payer)+' · '+who+' · '+timeLabel(e.t)+'</small></div>'+
-      '<span class="amt">'+money(e.amt)+'</span><button type="button" class="del'+(isArmed?' armed':'')+'" data-del="'+esc(e.id)+'" aria-label="'+(isArmed?'Confirm delete ':'Delete ')+esc(e.desc)+'">'+(isArmed?'Delete':'×')+'</button></div>';
+      '<span class="amt">'+money(e.amt)+'</span><button type="button" class="del" data-del="'+esc(e.id)+'" aria-label="Delete '+esc(e.desc)+'">×</button></div>';
   });
   $("list").innerHTML=html||empty("🧾","No expenses yet.","Add the first expense","add");
   $("histCount").textContent=count?count+" expense"+(count===1?"":"s"):"";
 
-  $("reset").textContent=armed?"Tap again to delete everything":"Clear everything";
-  $("reset").classList.toggle("armed",armed);
 }
 
 function updatePreview(){
@@ -491,7 +501,7 @@ function updatePreview(){
 /* ---------- Google Sheet sync ---------- */
 function api(body){
   return fetch(SHEET_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)})
-    .then(function(r){return r.json()}).then(function(d){if(!d.ok)throw new Error(d.error||"failed");return d});
+    .then(function(r){return r.json()}).then(function(d){if(!d.ok){var e=new Error(d.error||"failed");e.server=true;throw e}return d});
 }
 function apply(d){
   S.people=(d.people||[]).filter(function(p){return p.name}).sort(function(a,b){return a.name.localeCompare(b.name)});
@@ -509,8 +519,8 @@ function write(body,optimistic){
   pending++;sync("busy","Saving…");
   return api(body).then(function(d){
     pending--;if(!pending){apply(d);sync("ok","Synced")}
-  }).catch(function(){
-    pending--;toast("Couldn’t save to the sheet. Please try again.");sync("err","Not saved");load();
+  }).catch(function(err){
+    pending--;toast(err&&err.server?err.message:"Couldn’t save to the sheet. Please try again.");sync("err","Not saved");load();
   });
 }
 
@@ -575,11 +585,21 @@ document.addEventListener("click",function(e){
   if(act==="add"){openSheet();return}
   if(act==="people"){go("people");setTimeout(function(){$("pname").focus()},50);return}
   var r=t.getAttribute("data-rm");
-  if(r){write({action:"del",tab:"People",id:r},function(){S.people=S.people.filter(function(p){return p.id!==r})});return}
+  if(r){
+    var person=S.people.filter(function(p){return p.id===r})[0];if(!person)return;
+    write({action:"del",tab:"People",id:r,by:who()},function(){S.people=S.people.filter(function(p){return p.id!==r})});
+    toast("Removed "+person.name,function(){
+      write({action:"restore",tab:"People",id:r},function(){S.people.push(person);S.people.sort(function(a,b){return a.name.localeCompare(b.name)})});
+    });return;
+  }
   var d=t.getAttribute("data-del");
   if(d){
-    if(armedDel!==d){armedDel=d;render();var b=document.querySelector('[data-del="'+CSS.escape(d)+'"]');if(b)b.focus();setTimeout(function(){if(armedDel===d){armedDel=null;render()}},3000);return}
-    armedDel=null;write({action:"del",tab:"Expenses",id:d},function(){S.expenses=S.expenses.filter(function(x){return x.id!==d})});toast("Expense deleted");return;
+    var gone=S.expenses.filter(function(x){return x.id===d})[0];if(!gone)return;
+    write({action:"del",tab:"Expenses",id:d,by:who()},function(){S.expenses=S.expenses.filter(function(x){return x.id!==d})});
+    toast("Deleted "+gone.desc,function(){
+      write({action:"restore",tab:"Expenses",id:d},function(){S.expenses.push(gone);S.expenses.sort(function(a,b){return a.t-b.t})});
+      toast("Restored "+gone.desc);
+    });return;
   }
   var pay=t.getAttribute("data-pay");
   if(pay){var q=pay.split("|"),amt=+q[2],ex={id:uid(),t:Date.now(),desc:"Settlement: "+q[0]+" → "+q[1],amt:amt,payer:q[0],among:[q[1]],settle:true};
@@ -587,10 +607,6 @@ document.addEventListener("click",function(e){
     toast("Recorded: "+q[0]+" paid "+q[1]+" "+money(amt));
   }
 });
-$("reset").onclick=function(){
-  if(!armed){armed=true;render();setTimeout(function(){armed=false;render()},4000);return}
-  armed=false;write({action:"clear"},function(){S.people=[];S.expenses=[]});
-};
 
 render();
 if(SHEET_URL.indexOf("PASTE")>-1){$("setup").hidden=false;sync("err","Not connected")}
